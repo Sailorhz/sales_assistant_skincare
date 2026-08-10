@@ -63,11 +63,11 @@ function budgetRank(product: CatalogProduct, profile: OnboardingAnswers) {
 const RICH_TEXTURE_TAG = "rich-texture";
 const LIGHTWEIGHT_TEXTURE_TAG = "lightweight-texture";
 
-function isOilyLeaning(skinType: OnboardingAnswers["skinType"]) {
+export function isOilyLeaning(skinType: OnboardingAnswers["skinType"]) {
   return skinType === "oily" || skinType === "oilyCombination";
 }
 
-function isDryLeaning(skinType: OnboardingAnswers["skinType"]) {
+export function isDryLeaning(skinType: OnboardingAnswers["skinType"]) {
   return skinType === "dry" || skinType === "dryCombination";
 }
 

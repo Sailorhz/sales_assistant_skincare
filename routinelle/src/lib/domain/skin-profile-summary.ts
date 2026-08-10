@@ -43,7 +43,7 @@ function findQuestion(questionId: OnboardingQuestionId) {
   return onboardingQuestions.find((question) => question.id === questionId);
 }
 
-function getAnswerLabels(answers: OnboardingAnswers, questionId: OnboardingQuestionId) {
+export function getAnswerLabels(answers: OnboardingAnswers, questionId: OnboardingQuestionId) {
   const question = findQuestion(questionId);
   const answer = answers[questionId];
 

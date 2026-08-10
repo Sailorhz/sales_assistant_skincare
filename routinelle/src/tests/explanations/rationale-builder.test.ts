@@ -97,3 +97,79 @@ describe("buildRoutineExplanationBundle: budget-fit badge", () => {
     expect(bundle.productRationales[0].fitBadges).toContain("budget-fit");
   });
 });
+
+describe("buildRoutineExplanationBundle: skinFit copy", () => {
+  it("explains a texture mismatch instead of claiming a generic fit", () => {
+    const profile: OnboardingAnswers = { ...emptyOnboardingAnswers, skinType: "oily" };
+    const routine = buildRoutine([
+      { ...baseOption, textureMismatchReason: "richer-than-typical-for-oily-skin" },
+    ]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit).toContain("isn't a typical match");
+    expect(skinFit).toContain("oily");
+  });
+
+  it("says the texture fits when there's no mismatch and skin type is oily/dry-leaning", () => {
+    const profile: OnboardingAnswers = { ...emptyOnboardingAnswers, skinType: "dry" };
+    const routine = buildRoutine([{ ...baseOption, textureMismatchReason: null }]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit).toContain("Its texture fits");
+    expect(skinFit).toContain("dry");
+  });
+
+  it("explains a budget backfill instead of implying it matches the chosen budget", () => {
+    const profile: OnboardingAnswers = { ...emptyOnboardingAnswers, budget: "premium" };
+    const routine = buildRoutine([{ ...baseOption, isBudgetBackfill: true }]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit).toContain("more affordable alternative");
+  });
+
+  it("names the actual selected budget when the product genuinely matches it", () => {
+    const profile: OnboardingAnswers = { ...emptyOnboardingAnswers, budget: "moderate" };
+    const routine = buildRoutine([{ ...baseOption, isBudgetBackfill: false, priceBand: "moderate" }]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit).toContain("Fits your selected moderate budget");
+  });
+
+  it("never references concerns -- product selection doesn't actually use them", () => {
+    const profile: OnboardingAnswers = {
+      ...emptyOnboardingAnswers,
+      concerns: ["blemishes", "poresOiliness"],
+    };
+    const routine = buildRoutine([baseOption]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit.toLowerCase()).not.toContain("blemish");
+    expect(skinFit.toLowerCase()).not.toContain("pore");
+    expect(skinFit.toLowerCase()).not.toContain("concern");
+  });
+
+  it("falls back to a generic sentence when no specific signal applies", () => {
+    const profile: OnboardingAnswers = { ...emptyOnboardingAnswers, skinType: "balanced", budget: "notSure" };
+    const routine = buildRoutine([baseOption]);
+
+    const skinFit = buildRoutineExplanationBundle(routine, profile).productRationales[0].skinFit;
+
+    expect(skinFit).toBe("Matched to this step based on your profile answers.");
+  });
+});
+
+describe("buildRoutineExplanationBundle: ingredientFunction copy", () => {
+  it("formats hyphenated function tags as readable words", () => {
+    const routine = buildRoutine([{ ...baseOption, fitNotes: ["barrier-support", "rich-texture"] }]);
+
+    const ingredientFunction = buildRoutineExplanationBundle(routine, emptyOnboardingAnswers)
+      .productRationales[0].ingredientFunction;
+
+    expect(ingredientFunction).toBe("Key product notes: barrier support, rich texture.");
+  });
+});

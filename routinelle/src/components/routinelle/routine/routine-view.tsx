@@ -87,6 +87,24 @@ export function RoutineView({
                           )?.detail
                         }
                       </p>
+                      <ul className="mt-3 space-y-3">
+                        {explanations.productRationales
+                          .filter((rationale) => rationale.stepId === step.id)
+                          .map((rationale) => {
+                            const option = step.productOptions.find(
+                              (item) => item.productId === rationale.productId,
+                            );
+                            return (
+                              <li key={rationale.productId}>
+                                <p className="font-semibold text-[#1f2a24]">
+                                  {option?.brandName} {option?.productName}
+                                </p>
+                                <p className="mt-1">{rationale.ingredientFunction}</p>
+                                <p className="mt-1">{rationale.skinFit}</p>
+                              </li>
+                            );
+                          })}
+                      </ul>
                     </details>
                   ) : null}
                   {step.noSafeMatchReason ? (

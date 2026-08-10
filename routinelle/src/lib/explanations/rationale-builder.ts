@@ -7,6 +7,8 @@ import type {
 } from "@/lib/domain/explanation";
 import type { GeneratedRoutine, RoutineProductOption, RoutineStep } from "@/lib/domain/routine";
 import type { OnboardingAnswers } from "@/lib/domain/skin-profile";
+import { getAnswerLabels } from "@/lib/domain/skin-profile-summary";
+import { isDryLeaning, isOilyLeaning } from "@/lib/recommendation/product-matching";
 import { isApprovedCosmeticCopy } from "@/lib/safety/claim-guardrails";
 
 const stepPurpose: Record<RoutineStep["role"], string> = {
@@ -39,6 +41,35 @@ function fitBadges(option: RoutineProductOption, profile: OnboardingAnswers): Pr
   }
 
   return Array.from(new Set(badges));
+}
+
+/**
+ * Grounded only in signals product-matching.ts actually uses (texture fit,
+ * budget fit) -- deliberately does not claim a connection to `concerns`,
+ * since concerns currently only affect which steps exist (e.g. whether
+ * Support is included), never which specific product fills a step.
+ */
+function buildSkinFitSentence(option: RoutineProductOption, profile: OnboardingAnswers): string {
+  const parts: string[] = [];
+
+  if (option.textureMismatchReason) {
+    const skinTypeLabel = getAnswerLabels(profile, "skinType").toLowerCase();
+    parts.push(
+      `Included as the best available option for this step -- its texture isn't a typical match for ${skinTypeLabel} skin.`,
+    );
+  } else if (isOilyLeaning(profile.skinType) || isDryLeaning(profile.skinType)) {
+    const skinTypeLabel = getAnswerLabels(profile, "skinType").toLowerCase();
+    parts.push(`Its texture fits ${skinTypeLabel} skin.`);
+  }
+
+  if (option.isBudgetBackfill) {
+    parts.push("Shown as a more affordable alternative alongside your selected budget.");
+  } else if (profile.budget && profile.budget !== "notSure" && profile.budget !== "flexible") {
+    const budgetLabel = getAnswerLabels(profile, "budget").toLowerCase();
+    parts.push(`Fits your selected ${budgetLabel} budget.`);
+  }
+
+  return parts.length > 0 ? parts.join(" ") : "Matched to this step based on your profile answers.";
 }
 
 function cleanCopy(value: string) {
@@ -99,12 +130,10 @@ export function buildRoutineExplanationBundle(
       stepId: step.id,
       ingredientFunction: cleanCopy(
         option.fitNotes.length > 0
-          ? `Key product notes: ${option.fitNotes.join(", ")}.`
+          ? `Key product notes: ${option.fitNotes.map((note) => note.replace(/-/g, " ")).join(", ")}.`
           : "Product facts support this routine role.",
       ),
-      skinFit: cleanCopy(
-        `This option is matched to the ${step.title.toLowerCase()} step based on your profile answers.`,
-      ),
+      skinFit: cleanCopy(buildSkinFitSentence(option, profile)),
       budgetAvailabilityFit: cleanCopy(
         `${option.priceBand} budget band; availability status: ${option.availabilityStatus}.`,
       ),
