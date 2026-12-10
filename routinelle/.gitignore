@@ -49,3 +49,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /e2e/.e2e-state.json
+
+# CosIng snapshot written by `npm run cosing:sync` (regenerate, don't commit)
+/data/cosing/

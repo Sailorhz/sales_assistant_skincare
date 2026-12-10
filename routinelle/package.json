@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "cosing:sync": "node scripts/cosing/sync.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",
