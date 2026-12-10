@@ -7,6 +7,14 @@ import { logSafetyEvent, trackAnalyticsEvent } from "@/lib/supabase/routine-acti
 import { createClient } from "@/lib/supabase/server";
 import { hasEnvVars } from "@/lib/utils";
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Only UUID-shaped ids go to FK columns, so a bad id can't sink the safety log. */
+function fkId(value: unknown) {
+  return typeof value === "string" && uuidPattern.test(value) ? value : null;
+}
+
 export async function POST(request: Request) {
   const rateLimited = await rateLimitResponse(request, "safety-events-report");
 
@@ -30,16 +38,19 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getClaims();
     const userId = data?.claims?.sub ?? null;
-    const routineId = typeof body.routineId === "string" ? body.routineId : null;
+    const rawRoutineId = typeof body.routineId === "string" ? body.routineId.slice(0, 80) : null;
+    const routineId = fkId(rawRoutineId);
 
+    // Critical path: if this insert fails we return 500 (caught below).
     await logSafetyEvent(supabase, {
       userId,
       routineId,
-      productId: typeof body.productId === "string" ? body.productId : null,
+      productId: fkId(body.productId),
       category: typeof body.category === "string" ? body.category : "safety_report",
       severity: body.severity === "high" || body.severity === "medium" ? body.severity : "low",
-      context: { routineId },
+      context: { routineId: rawRoutineId },
     });
+    // Best-effort: analytics must never fail a logged safety event.
     await trackAnalyticsEvent(
       supabase,
       userId,

@@ -103,7 +103,11 @@ export function generateStarterRoutine({
       .map((conflict) => conflict.message),
   }));
   const routine: GeneratedRoutine = {
-    id: `routine-${hashProfile(profile)}`,
+    // Unique per generation. Kept prefixed (not a bare UUID) on purpose: an
+    // unsaved routine must never look like a generated_routines row id, or the
+    // UUID-gated FK inserts (product clicks, safety events) would hit an FK
+    // violation. Saving replaces this with the database UUID.
+    id: `routine-${crypto.randomUUID()}`,
     profileHash: hashProfile(profile),
     profileSnapshot: profile,
     variant,
