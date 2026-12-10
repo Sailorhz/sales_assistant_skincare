@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "cosing:sync": "node scripts/cosing/sync.mjs",
+    "check:live-catalog": "LIVE_CATALOG_CHECK=1 vitest run src/tests/live --reporter=verbose --silent=false"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",

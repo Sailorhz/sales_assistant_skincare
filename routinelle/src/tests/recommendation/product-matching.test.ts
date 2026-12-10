@@ -193,3 +193,51 @@ describe("matchProductOptions texture ranking", () => {
     expect(options.map((option) => option.productId)).toEqual(["gel-low", "rich-moderate"]);
   });
 });
+
+describe("matchProductOptions ingredient fit", () => {
+  it("ranks better ingredient evidence ahead of a cheaper option in the same band", () => {
+    const oilyProfile: OnboardingAnswers = { ...profile, skinType: "balanced", concerns: ["poresOiliness"] };
+    const products: CatalogProduct[] = [
+      { ...baseProduct, id: "plain", priceBand: "moderate", price: { amountMinor: 1000, currency: "EUR" } },
+      {
+        ...baseProduct,
+        id: "niacinamide",
+        priceBand: "moderate",
+        inciList: ["Aqua", "Niacinamide"],
+        price: { amountMinor: 1500, currency: "EUR" },
+      },
+    ];
+
+    const options = matchProductOptions(products, oilyProfile, "cleanser");
+
+    expect(options.map((option) => option.productId)).toEqual(["niacinamide", "plain"]);
+  });
+
+  it("never lets ingredient fit override the user's budget band", () => {
+    const products: CatalogProduct[] = [
+      { ...baseProduct, id: "low-niacinamide", priceBand: "low", inciList: ["Aqua", "Niacinamide"] },
+      { ...baseProduct, id: "moderate-plain", priceBand: "moderate" },
+    ];
+
+    const options = matchProductOptions(products, { ...profile, concerns: ["poresOiliness"] }, "cleanser");
+
+    expect(options[0].productId).toBe("moderate-plain");
+  });
+
+  it("excludes fragranced products when the skin barrier is compromised", () => {
+    const products: CatalogProduct[] = [
+      { ...baseProduct, id: "fragranced", inciList: ["Aqua", "Glycerin", "Parfum"] },
+      { ...baseProduct, id: "unscented", inciList: ["Aqua", "Glycerin"] },
+    ];
+
+    const compromised = matchProductOptions(
+      products,
+      { ...profile, irritationBarrierSignals: ["stingingOrBurning"] },
+      "cleanser",
+    );
+    expect(compromised.map((option) => option.productId)).toEqual(["unscented"]);
+
+    const resilient = matchProductOptions(products, { ...profile, sensitivity: "rarelySensitive" }, "cleanser");
+    expect(resilient).toHaveLength(2);
+  });
+});
