@@ -6,6 +6,7 @@ import type {
   RoutineTextureMismatchReason,
 } from "@/lib/domain/routine";
 import type { OnboardingAnswers } from "@/lib/domain/skin-profile";
+import { assessProductIngredientFit } from "@/lib/ingredients/ingredient-fit";
 
 function marketMatches(product: CatalogProduct, profile: OnboardingAnswers) {
   return profile.localMarket === "notSure" || !profile.localMarket
@@ -114,12 +115,22 @@ export function matchProductOptions(
   profile: OnboardingAnswers,
   role: RoutineStepRole,
 ): RoutineProductOption[] {
+  // Ingredient fit (see lib/ingredients): cited ingredient-to-condition
+  // evidence. "avoid" cautions (e.g. fragrance or strong acids on a
+  // compromised barrier) exclude a product; the score only reorders within
+  // the same texture and budget tier, so it never overrides the user's budget.
+  const ingredientFit = new Map(
+    products.map((product) => [product.id, assessProductIngredientFit(product.inciList, profile)]),
+  );
+  const fitScore = (product: CatalogProduct) => ingredientFit.get(product.id)?.score ?? 0;
+
   return products
     .filter((product) => evaluateCatalogProductEligibility(product).status === "eligible")
     .filter((product) => stepMatches(product, role))
     .filter((product) => marketMatches(product, profile))
     .filter((product) => budgetMatches(product, profile))
     .filter((product) => skinFitMatches(product, profile))
+    .filter((product) => !ingredientFit.get(product.id)?.shouldAvoid)
     .sort((a, b) => {
       const textureRankA = textureRank(a, profile);
       const textureRankB = textureRank(b, profile);
@@ -130,6 +141,7 @@ export function matchProductOptions(
       return (
         textureRankA - textureRankB ||
         budgetRankA - budgetRankB ||
+        fitScore(b) - fitScore(a) ||
         priceA - priceB ||
         a.productName.localeCompare(b.productName)
       );
