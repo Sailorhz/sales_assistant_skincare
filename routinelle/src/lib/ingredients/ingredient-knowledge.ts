@@ -301,7 +301,7 @@ export const INGREDIENT_KNOWLEDGE: IngredientKnowledgeEntry[] = [
     supports: [{ condition: "darkSpotsUnevenTone", evidence: "limited" }],
     cautions: [],
     references: [
-      "SCCS/1642/22. Opinion on alpha-arbutin and arbutin (2022).",
+      "SCCS/1642/22. Final opinion on the safety of alpha-arbutin and beta-arbutin in cosmetic products (adopted 31 Jan 2023).",
       "Commission Regulation (EU) 2024/996 (alpha-arbutin concentration limits).",
     ],
   },
