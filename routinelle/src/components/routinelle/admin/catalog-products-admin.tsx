@@ -341,7 +341,14 @@ export function CatalogProductsAdmin({
               onChange={(event) => {
                 setPriceText(event.target.value);
                 const minor = parsePriceToMinor(event.target.value);
-                if (minor !== undefined) updateField("priceAmountMinor", minor);
+                if (minor !== undefined) {
+                  updateField("priceAmountMinor", minor);
+                  // A product saved without a price comes back with no
+                  // currency; without one the price is silently dropped.
+                  if (minor !== null && !form.priceCurrency) {
+                    updateField("priceCurrency", "EUR");
+                  }
+                }
               }}
             />
           </label>

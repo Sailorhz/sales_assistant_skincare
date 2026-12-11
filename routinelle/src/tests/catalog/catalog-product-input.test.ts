@@ -48,6 +48,13 @@ describe("validateCatalogProductForSave", () => {
     expect(result.status).toBe("eligible");
   });
 
+  it("blocks a price with no currency instead of silently dropping it", () => {
+    const result = validateCatalogProductForSave({ ...completeInput, priceCurrency: null });
+
+    expect(result.status).toBe("blocked");
+    expect(result.issues).toContainEqual(expect.objectContaining({ field: "price.currency" }));
+  });
+
   it("allows saving an unpublished or review-flagged product", () => {
     expect(
       validateCatalogProductForSave({ ...completeInput, publicationStatus: "unpublished" })

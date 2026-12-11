@@ -259,6 +259,17 @@ export function validateCatalogProductForSave(
     catalogProductInputToProduct(input),
   );
 
+  // catalogProductInputToProduct drops a price that has no currency, so it
+  // would otherwise save as "no price" without any error.
+  if (input.priceAmountMinor !== null && !input.priceCurrency) {
+    issues.push({
+      code: "missing-required-metadata",
+      field: "price.currency",
+      message: "Price currency is required when a price is entered.",
+      severity: "error",
+    });
+  }
+
   return {
     status: issues.some((item) => item.severity === "error")
       ? "blocked"
