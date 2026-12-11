@@ -49,7 +49,10 @@ function buildKnowledgeIndex(entries: IngredientKnowledgeEntry[]) {
 const KNOWLEDGE_INDEX = buildKnowledgeIndex(INGREDIENT_KNOWLEDGE);
 
 /** Curated entry for a label name, trying the whole name, then "Aqua/Water"-style parts. */
-export function findIngredientKnowledge(labelName: string) {
+export function findIngredientKnowledge(rawLabelName: string) {
+  // EU labels must mark nanomaterials as "ZINC OXIDE [NANO]" (Reg. 1223/2009
+  // Art. 19(1)(g)); the marker is not part of the INCI name.
+  const labelName = rawLabelName.replace(/\s*[[(]\s*nano\s*[\])]/gi, "");
   const whole = KNOWLEDGE_INDEX.get(cosingInciKey(labelName));
   if (whole) return whole;
 

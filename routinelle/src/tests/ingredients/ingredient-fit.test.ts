@@ -69,6 +69,8 @@ describe("ingredient knowledge base", () => {
       "BUTYROSPERMUM PARKII BUTTER",
     );
     expect(findIngredientKnowledge("Aqua/Water/Eau")).toBeUndefined();
+    expect(findIngredientKnowledge("ZINC OXIDE [NANO]")?.inci).toBe("ZINC OXIDE");
+    expect(findIngredientKnowledge("Titanium Dioxide (nano)")?.inci).toBe("TITANIUM DIOXIDE");
   });
 });
 

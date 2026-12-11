@@ -10,6 +10,11 @@ import {
   type CatalogProductInput,
 } from "@/lib/catalog/catalog-product-input";
 import type { CatalogEligibilityResult } from "@/lib/catalog/catalog-product-validation";
+import {
+  costPerUnitMinor,
+  formatMinorAsPrice,
+  parsePriceToMinor,
+} from "@/lib/catalog/price-input";
 import type { CatalogProduct } from "@/lib/domain/catalog-product";
 
 type CatalogProductsAdminProps = {
@@ -96,6 +101,8 @@ export function CatalogProductsAdmin({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<CatalogProductInput>(defaultInput);
   const [claimText, setClaimText] = useState("");
+  // Typed text, kept separately so "13," can be typed before the cents.
+  const [priceText, setPriceText] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<unknown>(null);
@@ -112,6 +119,7 @@ export function CatalogProductsAdmin({
     setEditingId(product.id);
     setForm(catalogProductToInput(product));
     setClaimText(product.verifiedClaims[0]?.claim ?? "");
+    setPriceText(formatMinorAsPrice(product.price?.amountMinor ?? null));
     setStatus(null);
     setError(null);
     setIssues(null);
@@ -121,6 +129,7 @@ export function CatalogProductsAdmin({
     setEditingId(null);
     setForm(defaultInput);
     setClaimText("");
+    setPriceText("");
     setStatus(null);
     setError(null);
     setIssues(null);
@@ -132,8 +141,17 @@ export function CatalogProductsAdmin({
     setError(null);
     setIssues(null);
 
+    if (parsePriceToMinor(priceText) === undefined) {
+      setIsSaving(false);
+      setError("Price must be a number in euros, like 13.90 or 13,90.");
+      return;
+    }
+
     const payload = {
       ...form,
+      // Keep cost per unit in step with the price and size shown in the form.
+      costPerUnitAmountMinor: costPerUnitMinor(form.priceAmountMinor, form.sizeValue),
+      costPerUnitUnit: form.sizeUnit,
       verifiedClaims: buildVerifiedClaim(claimText, form.sourceUrl ?? ""),
     };
     const endpoint = editingId
@@ -315,16 +333,16 @@ export function CatalogProductsAdmin({
             />
           </label>
           <label className="space-y-2 text-sm font-semibold">
-            Price minor units
+            Price per unit (€)
             <Input
-              inputMode="numeric"
-              value={form.priceAmountMinor ?? ""}
-              onChange={(event) =>
-                updateField(
-                  "priceAmountMinor",
-                  parseNumberValue(event.target.value),
-                )
-              }
+              inputMode="decimal"
+              placeholder="13.90"
+              value={priceText}
+              onChange={(event) => {
+                setPriceText(event.target.value);
+                const minor = parsePriceToMinor(event.target.value);
+                if (minor !== undefined) updateField("priceAmountMinor", minor);
+              }}
             />
           </label>
           <label className="space-y-2 text-sm font-semibold">
