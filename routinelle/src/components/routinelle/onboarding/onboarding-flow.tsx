@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PhotoSuggestionStep } from "@/components/routinelle/onboarding/photo-suggestion-step";
 import { RoutineView } from "@/components/routinelle/routine/routine-view";
@@ -31,6 +31,11 @@ import {
   type OnboardingAnswers,
 } from "@/lib/domain/skin-profile";
 import { buildRoutineExplanationBundle } from "@/lib/explanations/rationale-builder";
+import {
+  clearOnboardingDraft,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from "@/lib/onboarding/draft-storage";
 import { cn } from "@/lib/utils";
 import {
   validateOnboardingAnswers,
@@ -261,7 +266,65 @@ export function OnboardingFlow() {
     status: "idle",
     message: null,
   });
+  const [pendingSave, setPendingSave] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const routineRef = useRef<HTMLDivElement | null>(null);
+  const shouldScrollToRoutine = useRef(false);
   const router = useRouter();
+
+  // Restore answers (and a generated routine) kept on this device, e.g. after
+  // the user left to sign in or confirm their email. If they had tapped
+  // "Save this routine" before signing in, finish that save now.
+  useEffect(() => {
+    const draft = loadOnboardingDraft();
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time restore from localStorage after mount */
+    if (draft) {
+      setAnswers(draft.answers);
+      setCurrentIndex(draft.currentIndex);
+      setIsComplete(draft.isComplete);
+      setCompletedAnswersKey(draft.completedAnswersKey);
+      if (draft.isComplete && draft.routine) {
+        setRoutineState({ status: "ready", routine: draft.routine });
+        if (draft.pendingSave) {
+          setPendingSave(true);
+          void persistProfileUpdate(draft.answers, false);
+          void saveRoutine(draft.routine);
+        }
+      }
+    }
+    setDraftLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    saveOnboardingDraft({
+      answers,
+      currentIndex,
+      isComplete,
+      completedAnswersKey,
+      routine: routineState.status === "ready" ? routineState.routine : null,
+      pendingSave,
+    });
+  }, [
+    draftLoaded,
+    answers,
+    currentIndex,
+    isComplete,
+    completedAnswersKey,
+    routineState,
+    pendingSave,
+  ]);
+
+  // Bring a freshly generated routine into view: on a phone it renders below
+  // the profile summary, off-screen.
+  useEffect(() => {
+    if (routineState.status === "ready" && shouldScrollToRoutine.current) {
+      shouldScrollToRoutine.current = false;
+      routineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [routineState]);
 
   const visibleQuestions = useMemo(() => getVisibleQuestions(answers), [answers]);
   const safeCurrentIndex = Math.min(currentIndex, visibleQuestions.length - 1);
@@ -339,6 +402,7 @@ export function OnboardingFlow() {
   }
 
   async function generateRoutine() {
+    setPendingSave(false);
     setRoutineState({ status: "generating" });
     setRoutineSaveState({ status: "idle", message: null });
 
@@ -355,6 +419,7 @@ export function OnboardingFlow() {
       };
 
       if (response.ok && payload.ok && payload.data) {
+        shouldScrollToRoutine.current = true;
         setRoutineState({ status: "ready", routine: payload.data.routine });
         return;
       }
@@ -387,14 +452,18 @@ export function OnboardingFlow() {
       };
 
       if (response.ok && payload.ok && payload.data) {
+        setPendingSave(false);
+        clearOnboardingDraft();
         router.push(`/routines/${payload.data.routine.id}`);
         return;
       }
 
       if (payload.error?.code === "auth-required") {
+        setPendingSave(true);
         setRoutineSaveState({
           status: "auth-required",
-          message: "Sign in to save this routine to your account.",
+          message:
+            "Sign in or create an account to save this routine. Your answers stay on this device, and the routine saves as soon as you're signed in.",
         });
         return;
       }
@@ -423,7 +492,22 @@ export function OnboardingFlow() {
       setProfileSaveState({ status: "idle", message: null });
       setRoutineState({ status: "idle" });
       setRoutineSaveState({ status: "idle", message: null });
+      setPendingSave(false);
     }
+  }
+
+  function startOver() {
+    clearOnboardingDraft();
+    setAnswers(emptyOnboardingAnswers);
+    setCurrentIndex(0);
+    setError(null);
+    setIsComplete(false);
+    setCompletedAnswersKey(null);
+    setNeedsRoutineRegeneration(false);
+    setProfileSaveState({ status: "idle", message: null });
+    setRoutineState({ status: "idle" });
+    setRoutineSaveState({ status: "idle", message: null });
+    setPendingSave(false);
   }
 
   function selectSingle(value: OnboardingOptionValue) {
@@ -535,8 +619,19 @@ export function OnboardingFlow() {
         <Link href="/" className="font-semibold">
           Routinelle
         </Link>
-        <span className="text-right text-[#53685d]">
-          {answeredCount} of {visibleQuestions.length} answered
+        <span className="flex items-center gap-3 text-right text-[#53685d]">
+          <span>
+            {answeredCount} of {visibleQuestions.length} answered
+          </span>
+          {answeredCount > 0 ? (
+            <button
+              type="button"
+              onClick={startOver}
+              className="min-h-11 font-semibold text-[#31463a] underline underline-offset-4"
+            >
+              Start over
+            </button>
+          ) : null}
         </span>
       </nav>
 
@@ -611,7 +706,10 @@ export function OnboardingFlow() {
                 />
 
                 {routineState.status === "ready" ? (
-                  <div className="space-y-4 border-t border-[#d8d0c3] pt-6">
+                  <div
+                    ref={routineRef}
+                    className="scroll-mt-4 space-y-4 border-t border-[#d8d0c3] pt-6"
+                  >
                     <RoutineView
                       routine={routineState.routine}
                       explanations={buildRoutineExplanationBundle(
@@ -641,7 +739,7 @@ export function OnboardingFlow() {
                               <>
                                 {" "}
                                 <Link
-                                  href="/auth/login"
+                                  href="/auth/login?next=/onboarding"
                                   className="font-semibold underline underline-offset-4"
                                 >
                                   Sign in

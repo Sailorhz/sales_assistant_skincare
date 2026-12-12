@@ -254,15 +254,13 @@ export const onboardingQuestions: OnboardingQuestion[] = [
     id: "localMarket",
     kind: "single",
     title: "Where should products be easy to find?",
-    helper: "This helps prepare local availability rules for your market.",
-    options: [
-      { value: "france", label: "France" },
-      { value: "eu", label: "Other EU market" },
-      { value: "uk", label: "UK" },
-      { value: "us", label: "US" },
-      { value: "other", label: "Other market" },
-      { value: "notSure", label: "Not sure", confidence: "unknown" },
-    ],
+    helper:
+      "During the beta, Routinelle recommends products sold in France. More markets are coming.",
+    // France-only beta: the catalog only covers French retailers today, so
+    // other markets returned empty routines. LocalMarket still accepts the
+    // other values so older saved profiles stay valid; add options back here
+    // once their catalog coverage is in place.
+    options: [{ value: "france", label: "France" }],
   },
 ];
 
