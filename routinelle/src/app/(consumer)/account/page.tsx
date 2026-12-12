@@ -13,6 +13,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LogoutButton } from "@/components/logout-button";
+import {
+  listSavedRoutines,
+  type SavedRoutineSummary,
+} from "@/lib/supabase/generated-routines";
 import { createClient } from "@/lib/supabase/server";
 import { hasEnvVars } from "@/lib/utils";
 
@@ -90,6 +95,14 @@ async function AccountContent() {
     redirect("/auth/login?next=/account");
   }
 
+  let savedRoutines: SavedRoutineSummary[] = [];
+  let savedRoutinesError = false;
+  try {
+    savedRoutines = await listSavedRoutines(supabase, String(user.sub));
+  } catch {
+    savedRoutinesError = true;
+  }
+
   return (
     <main
       id="main-content"
@@ -103,28 +116,61 @@ async function AccountContent() {
           <Link href="/" className="font-semibold">
             Routinelle
           </Link>
-          <Button asChild variant="outline" className="rounded-lg">
-            <Link href="/">Public preview</Link>
-          </Button>
+          <LogoutButton />
         </nav>
 
         <Card className="rounded-lg border-[#d8d0c3] bg-white/85 shadow-none">
           <CardHeader>
-            <CardTitle className="text-2xl">Your Routinelle account</CardTitle>
+            <CardTitle className="text-2xl">Your saved routines</CardTitle>
             <CardDescription className="leading-6">
-              Signed in as {user.email}. Routine saving and tracking will be
-              added here after the recommendation flow is implemented.
+              Signed in as {user.email}.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-lg border border-[#d8d0c3] bg-[#fbfaf7] p-4">
-              <p className="text-sm font-semibold">What this account will do</p>
-              <ul className="mt-3 space-y-2 text-sm leading-6 text-[#53685d]">
-                <li>Save your generated AM/PM routine when you choose.</li>
-                <li>Support future check-ins and routine updates.</li>
-                <li>Keep public preview access separate from account storage.</li>
+            {savedRoutinesError ? (
+              <p className="text-sm leading-6 text-[#8a3b2f]" role="alert">
+                Saved routines could not be loaded right now. Please try again
+                shortly.
+              </p>
+            ) : savedRoutines.length === 0 ? (
+              <p className="text-sm leading-6 text-[#53685d]">
+                You haven&apos;t saved a routine yet. Answer a few questions
+                and tap &ldquo;Save this routine&rdquo; to keep it here.
+              </p>
+            ) : (
+              <ul className="grid gap-3">
+                {savedRoutines.map((routine) => (
+                  <li key={routine.id}>
+                    <Link
+                      href={`/routines/${routine.id}`}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-[#d8d0c3] bg-[#fbfaf7] p-4 text-sm hover:bg-white"
+                    >
+                      <span>
+                        <span className="block font-semibold text-[#1f2a24]">
+                          Routine saved{" "}
+                          {new Date(routine.createdAt).toLocaleDateString(
+                            "en-GB",
+                            { day: "numeric", month: "long", year: "numeric" },
+                          )}
+                        </span>
+                        <span className="block text-[#53685d]">
+                          {routine.variant === "gentle-start"
+                            ? "Gentle start · view routine and 7-day check-in"
+                            : "View routine and 7-day check-in"}
+                        </span>
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
-            </div>
+            )}
+            <Button
+              asChild
+              className="rounded-lg bg-[#31463a] text-white hover:bg-[#26372e]"
+            >
+              <Link href="/onboarding">Start a new routine</Link>
+            </Button>
           </CardContent>
         </Card>
 

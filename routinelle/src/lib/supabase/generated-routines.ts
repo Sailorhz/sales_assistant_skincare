@@ -61,3 +61,33 @@ export async function getGeneratedRoutine(
     storedAt: data.created_at,
   };
 }
+
+export type SavedRoutineSummary = {
+  id: string;
+  createdAt: string;
+  variant: string | null;
+};
+
+export async function listSavedRoutines(
+  supabase: SupabaseClient,
+  userId: string,
+  limit = 20,
+): Promise<SavedRoutineSummary[]> {
+  const { data, error } = await supabase
+    .from("generated_routines")
+    .select("id,created_at,routine_variant")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit)
+    .returns<{ id: string; created_at: string; routine_variant: string | null }[]>();
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    variant: row.routine_variant,
+  }));
+}

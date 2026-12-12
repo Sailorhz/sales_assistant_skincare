@@ -12,8 +12,17 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           className="flex items-center justify-between gap-4 text-sm"
         >
           <span className="font-semibold">Routinelle</span>
-          <span className="max-w-[11rem] text-right text-[#53685d] sm:max-w-none">
-            Cosmetic skincare guidance
+          <span className="flex items-center gap-4 text-right">
+            <span className="hidden text-[#53685d] sm:inline">
+              Cosmetic skincare guidance
+            </span>
+            {/* /account sends signed-out visitors to sign in first. */}
+            <a
+              href="/account"
+              className="inline-flex min-h-11 items-center font-semibold text-[#31463a] underline underline-offset-4"
+            >
+              Sign in · My routines
+            </a>
           </span>
         </nav>
 
